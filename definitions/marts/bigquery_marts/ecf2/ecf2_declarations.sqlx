@@ -156,8 +156,8 @@ SELECT
   tp.contract_period_year,
   tp.ect_payments_frozen_year,
   tp.mentor_payments_frozen_year,
-  d.voided_by_user_at,
-  d.voided_by_user_id,
+  -- d.voided_by_user_at,
+  -- d.voided_by_user_id,
   d.sparsity_uplift,
   d.pupil_premium_uplift
 FROM
