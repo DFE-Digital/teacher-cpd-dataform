@@ -17,6 +17,8 @@ const tableNames = [
     "registration_interests_latest",
     "users_latest",
     "users_version",
+    "teachers_latest",
+    "teachers_version",
     "milestones_latest",
     "session_details",
     "events",
