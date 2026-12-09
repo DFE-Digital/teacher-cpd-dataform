@@ -54,6 +54,9 @@ config {
         participant_outcome_completion_date: "Date the participant outcome was completed.",
         flag_eligible_pending_or_accepted: "True where funding_eligibility_combined is funded and the application is pending or accepted.",
         flag_accepted_funded: "True where the application has been accepted onto a funded place.",
+        flag_pending_or_accepted: "True where the application is pending or accepted, regardless of funding eligibility.",
+        flag_rejected: "True where the application is rejected, regardless of funding eligibility.",
+        flag_accepted_not_funded: "True where the application is accepted and not on a funded place (funded_place FALSE or NULL).",
         flag_started_declaration_paid: "True where a started declaration has been submitted, is eligible, payable, or paid on a funded place."
     }
 }
@@ -121,6 +124,10 @@ SELECT
 
     funded_place = TRUE
     AND declaration_type = 'started'
-    AND declaration_state IN ('submitted', 'eligible', 'payable', 'paid') AS flag_started_declaration_paid
+    AND declaration_state IN ('submitted', 'eligible', 'payable', 'paid') AS flag_started_declaration_paid,
+
+    application_status IN ('pending', 'accepted') AS flag_pending_or_accepted,
+    application_status = 'rejected' AS flag_rejected,
+    application_status = 'accepted'AND funded_place IS NOT TRUE AS flag_accepted_not_funded
 
 FROM ${ref('tte_enrolments')}
