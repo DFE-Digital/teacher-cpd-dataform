@@ -17,8 +17,8 @@ config {
         application_created_at: "Timestamp the application was created",
         application_updated_at: "Timestamp the application was last updated",
         on_submission_trn: "TRN supplied by the applicant on submission, from the application record",
-        application_trn: "First TRN on the user profile valid at application creation",
-        user_trn: "Current TRN on the user profile",
+        application_trn: "TRN on the teacher profile valid at application creation. Combines users history (before Dec 2026 rename) and teachers history (after)",
+        user_trn: "Current TRN on the teacher profile, from teachers",
         eligible_for_funding: "Legacy TRUE/FALSE funding eligibility. Stopped streaming 19 Nov 2026, populated only for applications not updated since",
         funding_eligibility: "Funding eligibility status, e.g. funded, ineligible_setting. Replaced eligible_for_funding on 19 Nov 2026",
         funding_eligibility_combined: "Funding eligibility across the 19 Nov 2026 cutover. Uses funding_eligibility where present, else maps legacy TRUE to funded and FALSE to ineligible_legacy",
@@ -40,7 +40,7 @@ config {
         kind_of_nursery: "Type of nursery the applicant declared they work in",
         number_of_pupils: "Number of pupils the applicant declared at their setting",
         application_ukprn: "UKPRN the applicant declared. Stopped streaming 28 Oct 2026",
-        user_id: "Identifier of the user who submitted the application",
+        user_id: "Identifier of the teacher who submitted the application. Uses teacher_id, falling back to legacy user_id (renamed Dec 2026, same values)",
         course_cohort_id: "Identifier of the course cohort held on the application record",
         current_lead_provider_id: "Identifier of the lead provider currently assigned to the application",
         lead_provider_assigned_at: "Timestamp the current lead provider was assigned",
@@ -121,16 +121,51 @@ latest_participant_outcome AS (
     GROUP BY declaration_id
 ),
 
+-- users renamed to teachers Dec 2026. teachers starts with a full copy of current records,
+-- so need to cap each open users version at the teacher's first teachers version to avoid overlap
+teacher_first_version AS (
+    SELECT
+        CAST(id AS STRING) AS teacher_id,
+        MIN(valid_from) AS first_valid_from
+    FROM ${ref('teachers_version_tte')}
+    GROUP BY 1
+),
+
+teacher_versions AS (
+    SELECT
+        CAST(u.id AS STRING) AS teacher_id,
+        u.trn,
+        u.valid_from,
+        CASE
+            WHEN tf.first_valid_from IS NULL THEN u.valid_to
+            WHEN u.valid_to IS NULL OR u.valid_to > tf.first_valid_from THEN tf.first_valid_from
+            ELSE u.valid_to
+        END AS valid_to
+    FROM ${ref('users_version_tte')} u
+    LEFT JOIN teacher_first_version tf
+        ON tf.teacher_id = CAST(u.id AS STRING)
+    WHERE tf.first_valid_from IS NULL OR u.valid_from < tf.first_valid_from
+
+    UNION ALL
+
+    SELECT
+        CAST(id AS STRING) AS teacher_id,
+        trn,
+        valid_from,
+        valid_to
+    FROM ${ref('teachers_version_tte')}
+),
+
 application_trns AS (
     SELECT
         app.id AS application_id,
-        uv.trn
+        tv.trn
     FROM ${ref('applications_latest_tte')} app
-    JOIN ${ref('users_version_tte')} uv
-        ON CAST(uv.id AS STRING) = CAST(app.user_id AS STRING)
-        AND app.created_at >= uv.valid_from
-        AND (uv.valid_to IS NULL OR app.created_at < uv.valid_to)
-    QUALIFY ROW_NUMBER() OVER (PARTITION BY app.id ORDER BY uv.valid_from DESC) = 1
+    JOIN teacher_versions tv
+        ON tv.teacher_id = CAST(COALESCE(app.teacher_id, app.user_id) AS STRING)
+        AND app.created_at >= tv.valid_from
+        AND (tv.valid_to IS NULL OR app.created_at < tv.valid_to)
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY app.id ORDER BY tv.valid_from DESC) = 1
 ),
 
 current_application_lead_provider AS (
@@ -187,11 +222,11 @@ SELECT
     app.kind_of_nursery,
     app.number_of_pupils,
     app.ukprn AS application_ukprn,
-    app.user_id,
+    COALESCE(app.teacher_id, app.user_id) AS user_id,
     app.course_cohort_id,
     app.on_submission_trn,
     app_trn.trn AS application_trn,
-    users.trn AS user_trn,
+    teachers.trn AS user_trn,
     app.notes,
     app.referred_by_return_to_teaching_adviser,
 
@@ -292,8 +327,8 @@ SELECT
 
 FROM ${ref('applications_latest_tte')} app
 
-LEFT JOIN ${ref('users_latest_tte')} users
-    ON CAST(users.id AS STRING) = CAST(app.user_id AS STRING)
+LEFT JOIN ${ref('teachers_latest_tte')} teachers
+    ON CAST(teachers.id AS STRING) = CAST(COALESCE(app.teacher_id, app.user_id) AS STRING)
 LEFT JOIN application_trns app_trn
     ON CAST(app_trn.application_id AS STRING) = CAST(app.id AS STRING)
 
