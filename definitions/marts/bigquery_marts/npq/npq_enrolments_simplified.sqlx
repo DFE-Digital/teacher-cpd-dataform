@@ -150,7 +150,7 @@ SELECT
  
   -- training_status (active, withdrawn, deferred, completed)
   CASE
-    WHEN training_status = 'active' AND completed_declaration_state in ('submitted','eligible','payabale', 'paid') and latest_outcome_state is not null THEN 'completed'
+    WHEN training_status = 'active' AND completed_declaration_state in ('submitted','eligible','payable', 'paid') and latest_outcome_state is not null THEN 'completed'
     ELSE training_status
     END as training_status,
  
