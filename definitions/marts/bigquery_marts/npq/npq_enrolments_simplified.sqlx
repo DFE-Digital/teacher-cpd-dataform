@@ -99,7 +99,9 @@ WITH
       prev_lp_name as previous_lp_name
     FROM state_changes
     WHERE lp_name != prev_lp_name
-    GROUP BY ALL)
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY application_id
+      ORDER BY created_at DESC ) = 1 )
  
 SELECT
   -- Applicant details
