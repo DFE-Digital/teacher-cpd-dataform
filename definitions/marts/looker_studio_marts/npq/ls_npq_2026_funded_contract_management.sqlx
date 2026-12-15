@@ -10,6 +10,7 @@ config {
     ",
     
     columns: {
+        cohort: "The cohort ther application was in",
         short_course_name: "Shortened name of the course.",
         provider_name: "Name of the provider.",
         funded_application_count: "Number of DfE-funded applications for that provider-course combo.",
@@ -33,7 +34,7 @@ config {
 
 
 WITH base_data as (
-SELECT enrolments.provider_name, enrolments.short_course_name, enrolments.application_id, enrolments.application_status, enrolments.dfe_expected_funding_flag, enrolments.dfe_has_funded_flag, enrolments.funded_place, lp_npq_details.price_per_participant, lp_npq_details.total_provider_allocation, lp_npq_details.funded_start_percentage, lp_npq_details.funded_completed_percentage
+SELECT enrolments.provider_name, enrolments.cohort, enrolments.short_course_name, enrolments.application_id, enrolments.application_status, enrolments.dfe_expected_funding_flag, enrolments.dfe_has_funded_flag, enrolments.funded_place, lp_npq_details.price_per_participant, lp_npq_details.total_provider_allocation, lp_npq_details.funded_start_percentage, lp_npq_details.funded_completed_percentage
 FROM ${ref('npq_enrolments_simplified')} as enrolments
 LEFT JOIN ${ref('npq_2026_funded_conversion_rates')} as lp_npq_details
 ON enrolments.provider_name = lp_npq_details.provider_long_name AND enrolments.short_course_name=lp_npq_details.short_course_name
@@ -45,9 +46,13 @@ FROM base_data),
  
 providers as (SELECT DISTINCT provider_name
 FROM base_data),
+
+cohorts as (SELECT DISTINCT cohort
+FROM base_data),
  
 metrics as (
   SELECT
+    cohort, 
     provider_name,
     short_course_name,
     COUNTIF(dfe_expected_funding_flag) as funded_application_count,
@@ -71,6 +76,7 @@ metrics as (
 
 
 SELECT
+  cohorts.cohort,
   courses.short_course_name,
   providers.provider_name,
   IFNULL(metrics.funded_application_count, 0) as funded_application_count,
@@ -94,7 +100,9 @@ price_per_participant * (funded_accepted_count * funded_completed_percentage) as
 
 
 
-FROM courses, providers
+FROM cohorts
+CROSS JOIN courses
+CROSS JOIN Providers
 LEFT JOIN metrics
-USING(provider_name, short_course_name)
+USING(cohort, provider_name, short_course_name)
  
