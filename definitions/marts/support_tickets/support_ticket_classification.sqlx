@@ -1,8 +1,9 @@
 config {
     type: "table",
     tags: ["cross_programme"],
-
-    uniqueKey: ["ticket_id"],
+    assertions: {
+        uniqueKey: ["ticket_id"]
+    },
     bigquery: {
         partitionBy: "created_at",
     },
