@@ -1,0 +1,114 @@
+config {
+    schema: "TAD",
+    database: "ecf-bq",
+    name: "tad_tte_enrolment",
+    tags: ["TAD", "tte"],
+    type: "table",
+    assertions: {
+        uniqueKey: ["application_id"]
+    },
+    bigquery: {
+        partitionBy: "DATE(application_created_at)",
+        clusterBy: ["cohort", "provider_name", "course_name", "application_status"]
+    },
+    description: "This table supports TAD publications on TTE. It holds one row per TTE application with participant details. It is built from tte_enrolments at application grain, without declaration or participant outcome fields.",
+    columns: {
+        application_id: "Unique id for a TTE application. Joins to application_id in TTE declarations.",
+        application_ecf_id: "Application id from the legacy ECF service. Not used for joins.",
+        teacher_profile_trn: {
+            description: "Current TRN on the teacher profile.",
+            bigqueryPolicyTags: ["projects/ecf-bq/locations/europe-west2/taxonomies/6302091323314055162/policyTags/301313311867345339"]
+        },
+        application_trn: {
+            description: "TRN on the applicant's teacher profile at the time the application was created.",
+            bigqueryPolicyTags: ["projects/ecf-bq/locations/europe-west2/taxonomies/6302091323314055162/policyTags/301313311867345339"]
+        },
+        participant_user_id: "Teacher id in the TTE service. Differs from participant_user_id in tad_npq_enrolment, which is the ECF user id.",
+        full_name: {
+            description: "Full name of the applicant.",
+            bigqueryPolicyTags: ["projects/ecf-bq/locations/europe-west2/taxonomies/6302091323314055162/policyTags/301313311867345339"]
+        },
+        preferred_name: {
+            description: "Preferred name of the applicant. Null where none recorded.",
+            bigqueryPolicyTags: ["projects/ecf-bq/locations/europe-west2/taxonomies/6302091323314055162/policyTags/301313311867345339"]
+        },
+        email: {
+            description: "Email address of the applicant.",
+            bigqueryPolicyTags: ["projects/ecf-bq/locations/europe-west2/taxonomies/6302091323314055162/policyTags/301313311867345339"]
+        },
+        application_created_at: "Timestamp the application was created.",
+        funding_eligibility: "Funding eligibility status, e.g. funded, ineligible_setting. Replaced the boolean eligible_for_funding on 19 Nov 2026.",
+        funding_choice: "Non-DfE funding method the applicant selected.",
+        funded_place: "TRUE where the lead provider has confirmed a DfE funded place. Eligibility does not guarantee funding.",
+        school_urn: "URN of the applicant's school. Populated only where the institution is a school.",
+        school_name: "Name of the applicant's school. Populated only where the institution is a school.",
+        la_name: "Name of the local authority.",
+        school_postcode: "Postcode of the applicant's school. Populated only where the institution is a school.",
+        course_name: "Full name of the TTE course.",
+        provider_name: "Name of the current lead provider.",
+        targeted_delivery_funding_eligibility: "TRUE where the applicant is eligible for targeted support funding. Not recorded since 28 Oct 2026.",
+        work_setting: "Setting the applicant declared they work in. User entered, not derived from GIAS or Ofsted.",
+        kind_of_nursery: "Type of nursery the applicant declared they work in. Not recorded by the TTE service.",
+        private_childcare_provider_urn: "Reference number of the applicant's private childcare employer. Populated only where the institution is not a school.",
+        funding_eligiblity_status_code: "Code describing the outcome of the funding eligibility check. Not recorded since 19 Nov 2026.",
+        cohort: "Calendar year the cohort starts.",
+        application_status: "Current status of the application: pending, accepted, started or rejected.",
+        updated_at: "Timestamp the application was last updated.",
+        schedule_identifier: "Identifier of the training schedule.",
+        cohort_id: "Identifier of the cohort.",
+        lead_provider_id: "Identifier of the current lead provider.",
+        primary_establishment: "TRUE where the institution is the applicant's primary place of work. Not recorded since 28 Oct 2026.",
+        teacher_catchment: "Catchment the applicant declared they teach in.",
+        teacher_catchment_country: "Country the applicant declared they teach in. Not recorded since 18 Nov 2026.",
+        teacher_catchment_iso_country_code: "ISO code of the country the applicant teaches in. From 28 Oct 2026, taken from the institution, so null for applicants not at a school.",
+        works_in_school: "TRUE where the applicant works in a school. From 28 Oct 2026, derived from the institution type, so null rather than FALSE for applicants not at a school."
+    }
+}
+
+WITH applications AS (
+    SELECT *
+    FROM ${ref('tte_enrolments')}
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY application_id
+        ORDER BY schedule_training_starts_at, declaration_date DESC
+    ) = 1
+)
+
+SELECT
+    enrolments.application_id,
+    enrolments.application_ecf_id,
+    enrolments.user_trn AS teacher_profile_trn,
+    enrolments.application_trn,
+    enrolments.user_id AS participant_user_id,
+    teachers.full_name,
+    teachers.preferred_name,
+    teachers.email,
+    enrolments.application_created_at,
+    enrolments.funding_eligibility_combined AS funding_eligibility,
+    enrolments.funding_choice,
+    enrolments.funded_place,
+    IF(enrolments.institutionable_type = 'School', enrolments.institution_reference_number, NULL) AS school_urn,
+    IF(enrolments.institutionable_type = 'School', enrolments.institution_name, NULL) AS school_name,
+    enrolments.la_name,
+    IF(enrolments.institutionable_type = 'School', enrolments.postcode, NULL) AS school_postcode,
+    enrolments.course_name,
+    enrolments.lead_provider_name AS provider_name,
+    enrolments.targeted_support_funding_eligibility AS targeted_delivery_funding_eligibility,
+    enrolments.work_setting,
+    enrolments.kind_of_nursery,
+    IF(enrolments.institutionable_type != 'School', enrolments.institution_reference_number, NULL) AS private_childcare_provider_urn,
+    enrolments.funding_eligiblity_status_code,
+    enrolments.cohort_start_year AS cohort,
+    enrolments.application_status,
+    enrolments.application_updated_at AS updated_at,
+    enrolments.schedule_identifier,
+    enrolments.cohort_id,
+    enrolments.lead_provider_id,
+    enrolments.primary_establishment,
+    enrolments.teacher_catchment,
+    enrolments.teacher_catchment_country,
+    enrolments.teacher_catchment_iso_country_code,
+    enrolments.works_in_school
+FROM applications AS enrolments
+LEFT JOIN ${ref('teachers_latest_tte')} AS teachers
+    ON CAST(teachers.id AS STRING) = CAST(enrolments.user_id AS STRING)
