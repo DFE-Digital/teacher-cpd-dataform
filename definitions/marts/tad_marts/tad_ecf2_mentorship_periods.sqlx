@@ -40,6 +40,7 @@ config {
 
 SELECT 
     mentorship_period_id,
+    mentorship_period_api_id,
     ect_at_school_period_id,
     mentor_at_school_period_id,
     mentorship_status,
