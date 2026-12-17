@@ -2,7 +2,6 @@ config {
     type: "table",
     tags: ["npq"],
     bigquery: {
-        partitionBy: "",
         clusterBy: ["provider_name", "short_course_name"]
     },
     description: "This mart is made to assist NPQ Contract Managers with Lead Provider conversations related to the 2025 Contract beginning on 10/02/2025. \n \
