@@ -105,8 +105,7 @@ price_per_participant * (funded_accepted_count) as total_funding_envelope_by_acc
 price_per_participant * (funded_start_count) as total_funding_envelope_by_starts,
 
 price_per_participant * (funded_accepted_count * funded_start_percentage) as estimated_amount_of_funding_allocation_used_by_acceptances,
-price_per_participant * (funded_accepted_count * funded_completed_percentage) as estimated_amount_of_funding_allocation_used_by_starts
-
+price_per_participant * (funded_start_count * funded_completed_percentage) as estimated_amount_of_funding_allocation_used_by_starts
 
 
 FROM cohorts
