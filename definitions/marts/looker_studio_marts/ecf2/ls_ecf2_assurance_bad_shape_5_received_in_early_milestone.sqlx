@@ -96,6 +96,7 @@ CROSS JOIN ${functions.ecf2_cohortMilestonesWithStartAndEndDatesWithOrdering(ctx
 
 WHERE
   (DATE(evidenced_at) BETWEEN milestone_start AND milestone_end)
+  AND milestone_dates.contract_year = declarations.contract_period_year
   AND declaration_state IN ( 'eligible', 'payable', 'paid')
   AND declarations.statement_contract_period_year = milestone_dates.contract_year
   AND (milestone_dates.milestone_order - milestone_start_received + 1) < earliest_declaration_can_be_received

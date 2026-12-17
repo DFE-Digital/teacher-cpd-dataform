@@ -9,13 +9,17 @@ config {
     ",
     
     columns: {
+        cohort: "The cohort ther application was in",
         short_course_name: "Shortened name of the course.",
         provider_name: "Name of the provider.",
         funded_application_count: "Number of DfE-funded applications for that provider-course combo.",
         funded_accepted_count: "Number of accepted DfE-funded applications for that provider-course combo.",
         funded_pending_count: "Number of pending DfE-funded applications for that provider-course combo.",
         funded_rejected_count: "Number of rejected DfE-funded applications for that provider-course combo.",
-        funded_start_count: "Number of DfE-funded applications which have a started declaration",
+        funded_start_count: "Number of applications with at least one declaration in an eligible, payable or paid state.",
+        total_application_count: "Number of applications for the provider-course combo, regardless of funding or status.",
+        accepted_count: "Number of accepted applications for the provider-course combo, regardless of funding.",
+        not_eligible_for_funding_count: "Number of applications not expected to receive DfE funding for that provider-course combo.",
         total_provider_allocation: "Total funding envelope for a provider within the registration window",
         price_per_participant: "Price per participant per provider per course",
         funded_start_percentage: "The percentage of participants to move from an accepted state to starting their npq",
@@ -32,7 +36,7 @@ config {
 
 
 WITH base_data as (
-SELECT enrolments.provider_name, enrolments.short_course_name, enrolments.application_id, enrolments.application_status, enrolments.dfe_expected_funding_flag, enrolments.dfe_has_funded_flag, enrolments.funded_place, lp_npq_details.price_per_participant, lp_npq_details.total_provider_allocation, lp_npq_details.funded_start_percentage, lp_npq_details.funded_completed_percentage
+SELECT enrolments.provider_name, enrolments.cohort, enrolments.short_course_name, enrolments.application_id, enrolments.application_status, enrolments.dfe_expected_funding_flag, enrolments.dfe_has_funded_flag, enrolments.funded_place, lp_npq_details.price_per_participant, lp_npq_details.total_provider_allocation, lp_npq_details.funded_start_percentage, lp_npq_details.funded_completed_percentage
 FROM ${ref('npq_enrolments_simplified')} as enrolments
 LEFT JOIN ${ref('npq_2026_funded_conversion_rates')} as lp_npq_details
 ON enrolments.provider_name = lp_npq_details.provider_long_name AND enrolments.short_course_name=lp_npq_details.short_course_name
@@ -44,9 +48,13 @@ FROM base_data),
  
 providers as (SELECT DISTINCT provider_name
 FROM base_data),
+
+cohorts as (SELECT DISTINCT cohort
+FROM base_data),
  
 metrics as (
   SELECT
+    cohort, 
     provider_name,
     short_course_name,
     COUNTIF(dfe_expected_funding_flag) as funded_application_count,
@@ -55,6 +63,9 @@ metrics as (
     COUNTIF(dfe_expected_funding_flag and application_status = 'rejected') as funded_rejected_count,
     COUNTIF(dfe_expected_funding_flag AND application_status = 'accepted' AND (funded_place IS NULL OR funded_place = FALSE)) AS applications_accepted_eligible_not_funded,     
     COUNTIF(dfe_has_funded_flag) as funded_start_count,
+    COUNT(application_id) as total_application_count,
+    COUNTIF(application_status = 'accepted') as accepted_count,
+    COUNTIF(NOT dfe_expected_funding_flag) as not_eligible_for_funding_count,
     MAX(total_provider_allocation) as total_provider_allocation,
     price_per_participant,
     funded_start_percentage,
@@ -70,6 +81,7 @@ metrics as (
 
 
 SELECT
+  cohorts.cohort,
   courses.short_course_name,
   providers.provider_name,
   IFNULL(metrics.funded_application_count, 0) as funded_application_count,
@@ -77,6 +89,9 @@ SELECT
   IFNULL(metrics.funded_start_count, 0) as funded_start_count,
   IFNULL(metrics.funded_pending_count, 0) as funded_pending_count,
   IFNULL(metrics.funded_rejected_count, 0) as funded_rejected_count,
+  IFNULL(metrics.total_application_count, 0) as total_application_count,
+  IFNULL(metrics.accepted_count, 0) as accepted_count,
+  IFNULL(metrics.not_eligible_for_funding_count, 0) as not_eligible_for_funding_count,
   IFNULL(metrics.applications_accepted_eligible_not_funded, 0) as applications_accepted_eligible_not_funded,
   IFNULL(metrics.total_provider_allocation, 0) as total_provider_allocation,
   IFNULL(metrics.price_per_participant, 0) as price_per_participant,
@@ -89,11 +104,12 @@ price_per_participant * (funded_accepted_count) as total_funding_envelope_by_acc
 price_per_participant * (funded_start_count) as total_funding_envelope_by_starts,
 
 price_per_participant * (funded_accepted_count * funded_start_percentage) as estimated_amount_of_funding_allocation_used_by_acceptances,
-price_per_participant * (funded_accepted_count * funded_completed_percentage) as estimated_amount_of_funding_allocation_used_by_starts
+price_per_participant * (funded_start_count * funded_completed_percentage) as estimated_amount_of_funding_allocation_used_by_starts
 
 
-
-FROM courses, providers
+FROM cohorts
+CROSS JOIN courses
+CROSS JOIN Providers
 LEFT JOIN metrics
-USING(provider_name, short_course_name)
+USING(cohort, provider_name, short_course_name)
  
