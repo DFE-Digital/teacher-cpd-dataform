@@ -12,6 +12,7 @@ config {
     description: "A period of time at a school during which one mentor is known to be actively mentoring an ECT. A new mentorship period is created if an ECT changes school or Mentor. A mentor can have multiple ongoing mentorship periods  (whereas an ECT can only have one mentorship period at any one time)",
     columns: {
         mentorship_period_id: "UUID of the mentorship period",
+        mentorship_period_api_id: "The id of the mentorship period as exposed over the API.",
         ect_at_school_period_id: "Unique identifier of an ECT at a school. Indicates the ECT in the ECT - Mentor relationship",
         mentor_at_school_period_id: "Unique identifier of an Mentor at a school. Indicates the Mentor in the ECT - Mentor relationship",
         mentorship_status: "Status of the mentorship period derived from started/finished date. Possible values active/finished.",
@@ -40,6 +41,7 @@ config {
 
 SELECT 
     mentorship_period_id,
+    mentorship_period_api_id,
     ect_at_school_period_id,
     mentor_at_school_period_id,
     mentorship_status,
