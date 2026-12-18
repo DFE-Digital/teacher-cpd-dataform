@@ -5,7 +5,6 @@ config {
         uniqueKey: ["row_number_id"]
     },
     bigquery: {
-        partitionBy: "",
         clusterBy: ["provider_name", "short_course_name"]
     },
     description: "This mart is made to help out NPQ Contract Managers with Lead Provider conversations. It creates a table that outlines the number DfE-funded applications, acceptance rates, starts, and targets for each Lead Provider and their courses.",
